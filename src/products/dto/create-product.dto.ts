@@ -1,13 +1,14 @@
-export class CreateProductDto {
+import type { Prisma } from '../../generated/prisma/client.js';
 
+export class CreateProductDto
+    implements Omit<Prisma.ProductCreateInput, 'slug'>
+{
     name: string;
-
+    slug?: string;
+    summary: string;
     description: string;
-
-    price: number;
-
     stock: number;
-
-    isDeleted: boolean;
-
+    price: number;
+    createdByUserId: string;
+    createdByUserName: string;
 }

@@ -1,62 +1,72 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
+import type { Product } from '../generated/prisma/client.js';
+import { handlePrismaError } from '../common/utils/prisma-error.util.js';
+import { resolveSlug } from '../common/utils/slug.util.js';
+import { PrismaService } from '../prisma/prisma.service.js';
 import { CreateProductDto } from './dto/create-product.dto.js';
 import { UpdateProductDto } from './dto/update-product.dto.js';
 
-export interface Product {
-    id: number;
-    name: string;
-    description: string;
-    price: number;
-    stock: number;
-    isDeleted: boolean;
-}
+const SLUG_CONFLICT_MESSAGE = 'El slug del producto ya está en uso';
+const notFoundMessage = (id: string) => `Producto con id #${id} no encontrado`;
 
 @Injectable()
 export class ProductsService {
-    private products: Product[] = [
-        { id: 1, name: 'Laptop', description: 'Laptop de 15 pulgadas con 16GB de RAM', price: 1200, stock: 10, isDeleted: false },
-        { id: 2, name: 'Mouse', description: 'Mouse inalámbrico ergonómico', price: 25, stock: 50, isDeleted: false },
-        { id: 3, name: 'Teclado', description: 'Teclado mecánico retroiluminado', price: 80, stock: 30, isDeleted: false },
-        { id: 4, name: 'Monitor', description: 'Monitor 27 pulgadas 4K', price: 350, stock: 15, isDeleted: false },
-        { id: 5, name: 'Auriculares', description: 'Auriculares con cancelación de ruido', price: 150, stock: 20, isDeleted: false },
-    ];
+    constructor(private readonly prisma: PrismaService) { }
 
-    create(createProductDto: CreateProductDto): Product {
-        const nextId = this.products.length > 0
-            ? Math.max(...this.products.map((p) => p.id)) + 1
-            : 1;
-
-        const newProduct: Product = {
-            ...createProductDto,
-            id: nextId,
-            isDeleted: false,
-        };
-
-        this.products.push(newProduct);
-        return newProduct;
-    }
-
-    findAll(): Product[] {
-        return this.products.filter((p) => !p.isDeleted);
-    }
-
-    findOne(id: number): Product {
-        const product = this.products.find((p) => p.id === id && !p.isDeleted);
-        if (!product) {
-            throw new NotFoundException(`Producto con id #${id} no encontrado`);
+    async create({ slug, ...data }: CreateProductDto): Promise<{ message: string; }> {
+        try {
+            await this.prisma.product.create({
+                data: { ...data, slug: resolveSlug(slug, data.name) },
+            });
+        } catch (error) {
+            handlePrismaError(error, { conflict: SLUG_CONFLICT_MESSAGE });
         }
+
+        return { message: 'Producto creado exitosamente' };
+    }
+
+    findAll(): Promise<Product[]> {
+        return this.prisma.product.findMany();
+    }
+
+    async findOne(id: string): Promise<Product> {
+        const product = await this.prisma.product.findUnique({ where: { id } });
+
+        if (!product) {
+            throw new NotFoundException(notFoundMessage(id));
+        }
+
         return product;
     }
 
-    update(id: number, updateProductDto: UpdateProductDto): Product {
-        const product = this.findOne(id);
-        Object.assign(product, updateProductDto, { id });
-        return product;
+    async update(
+        id: string,
+        { slug, ...data }: UpdateProductDto,
+    ): Promise<Product> {
+        // El slug solo se recalcula si llega un slug o un nombre nuevo.
+        const shouldUpdateSlug = slug !== undefined || data.name !== undefined;
+
+        try {
+            return await this.prisma.product.update({
+                where: { id },
+                data: {
+                    ...data,
+                    slug: shouldUpdateSlug ? resolveSlug(slug, data.name) : undefined,
+                },
+            });
+        } catch (error) {
+            handlePrismaError(error, {
+                notFound: notFoundMessage(id),
+                conflict: SLUG_CONFLICT_MESSAGE,
+            });
+        }
     }
 
-    remove(id: number): Product {
-        const product = this.findOne(id);
-        product.isDeleted = true;
-        return product;
+    async remove(id: string): Promise<Product> {
+        try {
+            return await this.prisma.product.delete({ where: { id } });
+        } catch (error) {
+            handlePrismaError(error, { notFound: notFoundMessage(id) });
+        }
     }
 }
