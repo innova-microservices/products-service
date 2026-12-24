@@ -2,6 +2,7 @@ import { Controller, Get, Post, Body, Patch, Param, Delete } from '@nestjs/commo
 import { ProductsService } from './products.service.js';
 import { CreateProductDto } from './dto/create-product.dto.js';
 import { UpdateProductDto } from './dto/update-product.dto.js';
+import { MessagePattern } from '@nestjs/microservices';
 
 
 // localhost:3000/api/products
@@ -14,7 +15,7 @@ export class ProductsController {
         return this.productsService.create(createProductDto);
     }
 
-    @Get()
+    @MessagePattern('products.findAll')
     findAll() {
         return this.productsService.findAll();
     }

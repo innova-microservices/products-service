@@ -25,8 +25,13 @@ export class ProductsService {
         return { message: 'Producto creado exitosamente' };
     }
 
-    findAll(): Promise<Product[]> {
-        return this.prisma.product.findMany();
+    async findAll(){
+
+        const products = await this.prisma.product.findMany();
+
+        return {
+            products
+        }
     }
 
     async findOne(id: string): Promise<Product> {
