@@ -1,4 +1,5 @@
-import { BadRequestException } from '@nestjs/common';
+import { HttpStatus } from '@nestjs/common';
+import { RpcException } from '@nestjs/microservices';
 
 export function createSlug(value: string): string {
     return value
@@ -13,7 +14,7 @@ export function createSlug(value: string): string {
 /**
  * Devuelve el primer slug válido generado a partir de los candidatos, en orden
  * (p. ej. el slug recibido y, como respaldo, el nombre).
- * Lanza `BadRequestException` si ninguno produce un slug válido.
+ * Lanza `RpcException` (400) si ninguno produce un slug válido.
  */
 export function resolveSlug(...candidates: Array<string | undefined>): string {
     for (const candidate of candidates) {
@@ -21,7 +22,8 @@ export function resolveSlug(...candidates: Array<string | undefined>): string {
         if (slug) return slug;
     }
 
-    throw new BadRequestException(
-        'No se pudo generar un slug válido a partir del slug o el nombre',
-    );
+    throw new RpcException({
+        statusCode: HttpStatus.BAD_REQUEST,
+        message: 'No se pudo generar un slug válido a partir del slug o el nombre',
+    });
 }

@@ -1,17 +1,16 @@
-import { Controller, Get, Post, Body, Patch, Param, Delete } from '@nestjs/common';
+import { Controller } from '@nestjs/common';
 import { ProductsService } from './products.service.js';
 import { CreateProductDto } from './dto/create-product.dto.js';
 import { UpdateProductDto } from './dto/update-product.dto.js';
-import { MessagePattern } from '@nestjs/microservices';
+import { MessagePattern, Payload } from '@nestjs/microservices';
 
 
-// localhost:3000/api/products
-@Controller('products')
+@Controller()
 export class ProductsController {
     constructor(private readonly productsService: ProductsService) { }
 
-    @Post()
-    create(@Body() createProductDto: CreateProductDto) {
+    @MessagePattern('products.create')
+    create(@Payload() createProductDto: CreateProductDto) {
         return this.productsService.create(createProductDto);
     }
 
@@ -20,18 +19,22 @@ export class ProductsController {
         return this.productsService.findAll();
     }
 
-    @Get(':id')
-    findOne(@Param('id') id: string) {
+    @MessagePattern('products.findOne')
+    findOne(@Payload() id: string) {
         return this.productsService.findOne(id);
     }
 
-    @Patch(':id')
-    update(@Param('id') id: string, @Body() updateProductDto: UpdateProductDto) {
+    @MessagePattern('products.update')
+    update(
+        @Payload('id') id: string,
+        @Payload('updateProductDto') updateProductDto: UpdateProductDto,
+        // @Payload() payload: { id: string, updateProductDto: UpdateProductDto }
+    ) {
         return this.productsService.update(id, updateProductDto);
     }
 
-    @Delete(':id')
-    remove(@Param('id') id: string) {
+    @MessagePattern('products.remove')
+    remove(@Payload() id: string) {
         return this.productsService.remove(id);
     }
 }

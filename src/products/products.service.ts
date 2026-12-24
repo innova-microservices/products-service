@@ -1,10 +1,11 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { HttpStatus, Injectable } from '@nestjs/common';
 import type { Product } from '../generated/prisma/client.js';
 import { handlePrismaError } from '../common/utils/prisma-error.util.js';
 import { resolveSlug } from '../common/utils/slug.util.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { CreateProductDto } from './dto/create-product.dto.js';
 import { UpdateProductDto } from './dto/update-product.dto.js';
+import { RpcException } from '@nestjs/microservices';
 
 const SLUG_CONFLICT_MESSAGE = 'El slug del producto ya está en uso';
 const notFoundMessage = (id: string) => `Producto con id #${id} no encontrado`;
@@ -25,20 +26,23 @@ export class ProductsService {
         return { message: 'Producto creado exitosamente' };
     }
 
-    async findAll(){
+    async findAll() {
 
         const products = await this.prisma.product.findMany();
 
         return {
             products
-        }
+        };
     }
 
     async findOne(id: string): Promise<Product> {
         const product = await this.prisma.product.findUnique({ where: { id } });
 
         if (!product) {
-            throw new NotFoundException(notFoundMessage(id));
+            throw new RpcException({
+                statusCode: HttpStatus.NOT_FOUND,
+                message: notFoundMessage(id),
+            });
         }
 
         return product;

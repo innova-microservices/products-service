@@ -1,4 +1,4 @@
-import { BadRequestException } from '@nestjs/common';
+import { RpcException } from '@nestjs/microservices';
 import { describe, expect, it } from 'vitest';
 import { createSlug, resolveSlug } from './slug.util.js';
 
@@ -28,6 +28,16 @@ describe('resolveSlug', () => {
     });
 
     it('throws when no candidate produces a valid slug', () => {
-        expect(() => resolveSlug('!!!', undefined)).toThrow(BadRequestException);
+        const resolve = () => resolveSlug('!!!', undefined);
+        expect(resolve).toThrow(RpcException);
+        expect(resolve).toThrow(
+            expect.objectContaining({
+                error: {
+                    statusCode: 400,
+                    message:
+                        'No se pudo generar un slug válido a partir del slug o el nombre',
+                },
+            }),
+        );
     });
 });

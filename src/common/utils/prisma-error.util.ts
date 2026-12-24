@@ -1,7 +1,8 @@
-import { ConflictException, NotFoundException } from '@nestjs/common';
+import { HttpStatus } from '@nestjs/common';
+import { RpcException } from '@nestjs/microservices';
 import { Prisma } from '../../generated/prisma/client.js';
 
-/** Códigos de error de Prisma que la aplicación traduce a respuestas HTTP. */
+/** Códigos de error de Prisma que la aplicación traduce a errores RPC. */
 export const PrismaErrorCode = {
     UniqueConstraintViolation: 'P2002',
     RecordNotFound: 'P2025',
@@ -33,21 +34,27 @@ export interface PrismaErrorMessages {
 }
 
 /**
- * Traduce errores conocidos de Prisma a excepciones HTTP de Nest y relanza
- * cualquier otro error sin modificarlo.
+ * Traduce errores conocidos de Prisma a `RpcException` con la forma
+ * `{ statusCode, message }` y relanza cualquier otro error sin modificarlo.
  */
 export function handlePrismaError(
     error: unknown,
     { notFound, conflict }: PrismaErrorMessages,
 ): never {
     if (notFound && isPrismaError(error, PrismaErrorCode.RecordNotFound)) {
-        throw new NotFoundException(notFound);
+        throw new RpcException({
+            statusCode: HttpStatus.NOT_FOUND,
+            message: notFound,
+        });
     }
     if (
         conflict &&
         isPrismaError(error, PrismaErrorCode.UniqueConstraintViolation)
     ) {
-        throw new ConflictException(conflict);
+        throw new RpcException({
+            statusCode: HttpStatus.CONFLICT,
+            message: conflict,
+        });
     }
     throw error;
 }
